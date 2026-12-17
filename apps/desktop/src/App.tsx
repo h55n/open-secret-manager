@@ -133,6 +133,21 @@ type ReviewState = { id: string; title: string; versions: VersionSummary[] };
 /** An invitation waiting for the other device, for one that votes or not. */
 type InviteState = { code: string; votes: boolean; away?: boolean; qr: InviteQr; sas?: string };
 
+const LOGIN_AVATAR_TONES = ["av-violet", "av-clay", "av-cobalt", "av-forest", "av-slate", "av-teal"] as const;
+
+/** Deterministic architectural pigment for each item avatar. */
+function avatarTone(entry: VaultEntry): string {
+  if (entry.kind === "secure_note") return "av-forest";
+  if (entry.kind === "card") return "av-cobalt";
+  if (entry.kind === "identity") return "av-violet";
+  const key = entry.title.trim().toLowerCase();
+  let hash = 5381;
+  for (let i = 0; i < key.length; i += 1) {
+    hash = Math.imul(hash, 31) + key.charCodeAt(i);
+  }
+  return LOGIN_AVATAR_TONES[(hash >>> 0) % LOGIN_AVATAR_TONES.length];
+}
+
 /** Topbar wording and colour for each sync state. */
 function syncLabel(status: SyncStatus): { tone: SyncState; text: string } {
   if (status.replaced.length > 0 && status.state !== "syncing") return { tone: "offline", text: tStatic("A device changed · see Devices") };
@@ -1656,8 +1671,8 @@ function App() {
       <a href="#main-content" className="skip-link" onClick={(event) => { event.preventDefault(); document.getElementById("main-content")?.focus(); }}>{t("Skip to main content")}</a>
       {!onLockStage && (
       <aside className="sidebar" aria-label={t("Vault navigation")}>
+        <div className="brand"><div className="brand-mark" aria-hidden="true"><BrandMark size={22} /></div><span>Open Secret</span></div>
         <div className="sidebar-scroll">
-          <div className="brand"><div className="brand-mark" aria-hidden="true"><BrandMark size={26} /></div><span>Open Secret</span></div>
           <div className="vault-switcher" aria-label={t("Vault workspaces")}>
             {vaultSlots.length <= 1 ? (
               <div className="vault-slot-wrap active">
@@ -1759,6 +1774,7 @@ function App() {
           </>
         ) : (
         <>
+        {effectiveView !== null && (
         <header className="topbar">
           <nav className="breadcrumbs" aria-label={t("Breadcrumb")}>{effectiveView === "settings" ? <strong>{breadcrumbLabel}</strong> : <><span className="breadcrumb-vault">{activeSlot && vaultSlots.length > 1 && <span className={`vault-dot vault-color-${activeSlot.badgeColor}`} aria-hidden="true" />}{activeVaultLabel}</span><ChevronRight size={14} aria-hidden="true" /><strong>{breadcrumbLabel}</strong></>}</nav>
           <div className="top-actions">
@@ -1768,6 +1784,7 @@ function App() {
             {!locked && <button className="lock-vault-btn" title={t("Lock vault")} aria-label={t("Lock vault")} onClick={lock}><LockKeyhole size={14} aria-hidden="true" /> {t("Lock")}</button>}
           </div>
         </header>
+        )}
         {effectiveView === "settings" ? (
           <WorkspacePanel key="settings" view="settings" eyebrow={t("SETTINGS")} title={t("On this computer")} closeLabel={t("Close")} onClose={() => switchView(null)}>
             <SettingsPanel activeVaultName={vaultSlots.length > 1 ? activeVaultLabel : null} localePreference={preference} onLocaleChange={setPreference} themePreference={themePreference} onThemeChange={setThemePreference} minutes={autoLockMinutes} copyTotpOnFill={copyTotpOnFill} checkUpdatesPeriodically={checkUpdatesPeriodically} biometric={biometric} locked={locked} storageRefreshKey={`${activeSlot?.slotId ?? "default"}:${entries.length}:${entries.reduce((sum, entry) => sum + (entry.attachments ?? 0), 0)}`} breachReport={breachReport} breachChecking={breachChecking} onChange={(minutes) => void changeAutoLock(minutes)} onCopyTotpOnFill={(enabled) => void changeCopyTotpOnFill(enabled)} onCheckUpdatesPeriodically={(enabled) => void changeCheckUpdatesPeriodically(enabled)} onBiometricChange={setBiometric} onPasswordChanged={loadBiometric} onVaultLocked={() => { setLocked(true); setActiveView(null); }} onOpenShortcuts={() => setShortcutsOpen(true)} onOpenBreachCheck={() => setBreachConfirmOpen(true)} onNotice={setNotice} />
@@ -1804,46 +1821,61 @@ function App() {
         ) : (
         <div className="workspace">
           <div className="list-column">
-            <div className="list-heading">
-              <h1>{visible.length} <span>{t("items")}</span></h1>
-              <div className="list-heading-actions">
-                <button ref={importBtnRef} className="icon-button" title={t("Import")} aria-label={t("Import")} onClick={() => switchView("import")} disabled={locked}><ArrowDownToLine size={16} aria-hidden="true" /></button>
-                <button ref={exportBtnRef} className="icon-button" title={t("Export")} aria-label={t("Export")} onClick={() => switchView("export")} disabled={locked}><ArrowUpFromLine size={16} aria-hidden="true" /></button>
-                <button className="new-item-btn" title={`${t("New item")} (${MOD_LABEL} N)`} onClick={() => { if (!locked) { switchView(null); setEditor({ mode: "create" }); } }} disabled={locked}><Plus size={15} aria-hidden="true" /> {t("New item")}</button>
-              </div>
-            </div>
             {!locked && availableUpdate?.available && <div className="backup-reminder" role="status"><ShieldCheck size={13} aria-hidden="true" /><span>{t("Desktop {latest} is available", { latest: availableUpdate.latest })}</span><button onClick={() => switchView("settings")}>{t("Review")}</button></div>}
             {!locked && backupAge?.due && <div className="backup-reminder" role="status"><HardDriveDownload size={13} aria-hidden="true" /><span>{backupAge.days === null ? t("No backup of this vault yet") : t("Last backup {days} days ago, from {where}", { days: backupAge.days, where: backupAge.device ? t("device {device}", { device: backupAge.device }) : t("this computer") })}</span><button onClick={() => switchView("backup")} disabled={previewMode}>{t("Back up")}</button></div>}
-            {!locked && held.length > 0 && <div className="conflict-banner held-banner" role="alert"><CircleAlert size={16} aria-hidden="true" /><div><strong>{held.length === 1 ? t("{count} change is held for review", { count: held.length }) : t("{count} changes are held for review", { count: held.length })}</strong><span>{t("Written by a device that is not one of this vault's devices. Not part of your vault until you decide.")}</span></div><button className="conflict-action" onClick={() => setHeldOpen(true)}>{t("Review")}</button></div>}
             {!locked && filter === "Needs attention" && <div className="backup-reminder" role="status" data-testid="breach-reminder"><ShieldCheck size={13} aria-hidden="true" /><span>{breachReport ? (breachReport.checkedLogins === 0 ? t("No login passwords to check") : breachReport.breached.length === 0 ? t("No breached passwords found ({checked} checked)", { checked: breachReport.checkedLogins }) : breachReport.breached.length === 1 ? t("Checked {checked} logins · 1 breached", { checked: breachReport.checkedLogins }) : t("Checked {checked} logins · {count} breached", { checked: breachReport.checkedLogins, count: breachReport.breached.length })) : t("Check against known breaches (opt-in)")}</span><button disabled={breachChecking} onClick={() => setBreachConfirmOpen(true)}>{breachChecking ? t("Checking…") : breachReport ? t("Check again…") : t("Check…")}</button></div>}
-            <label className="search-box"><Search size={16} aria-hidden="true" /><input ref={searchRef} aria-label={t("Search vault")} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("Search your vault")} /><kbd aria-hidden="true">⌘ K</kbd></label>
-            {!locked && allTags.length > 0 && <div className="tag-bar" role="group" aria-label={t("Filter by tag")}>{allTags.map((tag) => {
-              const on = selectedTag?.toLowerCase() === tag.toLowerCase();
-              return <button key={tag} type="button" className={`tag-chip ${on ? "active" : ""}`} aria-pressed={on} onClick={() => setSelectedTag(on ? null : tag)}>#{tag}</button>;
-            })}</div>}
-            <div className="entry-list" role="region" aria-label={t("Vault items")}>{visible.map((entry, index) => <button key={entry.id} className={`entry-row ${active?.id === entry.id ? "selected" : ""}`} aria-current={active?.id === entry.id ? "true" : undefined} onClick={() => { setEditor(null); setSelected(entry.id); }} onKeyDown={(event) => onEntryKeyDown(event, index)}><div className={`entry-logo logo-${entry.kind}`} aria-hidden="true">{entry.kind === "secure_note" ? <FileText size={16} /> : entry.title.slice(0, 1)}</div><div className="entry-copy"><strong>{entry.title}</strong><span>{subtitle(entry)}</span></div><div className="entry-meta">{attention.has(entry.id) && <span className="attention" title={attention.get(entry.id)?.join(" ")} aria-label={t("Needs attention")}>!</span>}<span className="favorite-slot">{entry.favorite && <span className="favorite" aria-label={t("Favorite")}><Star size={13} fill="currentColor" aria-hidden="true" /></span>}</span></div></button>)}{visible.length === 0 && <div className="empty-list"><Search size={22} aria-hidden="true" /><strong>{t("No matching items")}</strong><span>{t("Try a different search or filter.")}</span></div>}</div>
+            <div className="list-command-bar">
+              <label className="search-box"><Search size={15} aria-hidden="true" /><input ref={searchRef} aria-label={t("Search vault")} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("Search your vault")} /><kbd aria-hidden="true">⌘K</kbd></label>
+              <button className="new-item-btn" title={`${t("New item")} (${MOD_LABEL} N)`} onClick={() => { if (!locked) { switchView(null); setEditor({ mode: "create" }); } }} disabled={locked}><Plus size={14} aria-hidden="true" /> {t("New item")}</button>
+            </div>
+            <div className="list-subbar">
+              <div className="list-subbar-row">
+                <h1 className="list-count">{visible.length} <span>{t("items")}</span></h1>
+                <div className="list-heading-actions">
+                  <button ref={importBtnRef} className="icon-button compact" title={t("Import")} aria-label={t("Import")} onClick={() => switchView("import")} disabled={locked}><ArrowDownToLine size={14} aria-hidden="true" /></button>
+                  <button ref={exportBtnRef} className="icon-button compact" title={t("Export")} aria-label={t("Export")} onClick={() => switchView("export")} disabled={locked}><ArrowUpFromLine size={14} aria-hidden="true" /></button>
+                </div>
+              </div>
+              {!locked && allTags.length > 0 && <div className="tag-bar" role="group" aria-label={t("Filter by tag")}>{allTags.map((tag) => {
+                const on = selectedTag?.toLowerCase() === tag.toLowerCase();
+                return <button key={tag} type="button" className={`tag-chip ${on ? "active" : ""}`} aria-pressed={on} onClick={() => setSelectedTag(on ? null : tag)}>#{tag}</button>;
+              })}</div>}
+            </div>
+            {!locked && held.length > 0 && <div className="conflict-banner held-banner" role="alert"><CircleAlert size={16} aria-hidden="true" /><div><strong>{held.length === 1 ? t("{count} change is held for review", { count: held.length }) : t("{count} changes are held for review", { count: held.length })}</strong><span>{t("Written by a device that is not one of this vault's devices. Not part of your vault until you decide.")}</span></div><button className="conflict-action" onClick={() => setHeldOpen(true)}>{t("Review")}</button></div>}
+            <div className="entry-list" role="region" aria-label={t("Vault items")}>{visible.map((entry, index) => <button key={entry.id} className={`entry-row ${active?.id === entry.id ? "selected" : ""}`} aria-current={active?.id === entry.id ? "true" : undefined} onClick={() => { setEditor(null); setSelected(entry.id); }} onKeyDown={(event) => onEntryKeyDown(event, index)}><div className={`entry-logo logo-${entry.kind} ${avatarTone(entry)}`} aria-hidden="true">{entry.kind === "secure_note" ? <FileText size={16} /> : entry.title.slice(0, 1)}</div><div className="entry-copy"><strong>{entry.title}</strong><span>{subtitle(entry)}</span></div><div className="entry-meta">{attention.has(entry.id) && <span className="attention" title={attention.get(entry.id)?.join(" ")} aria-label={t("Needs attention")}>!</span>}<span className="favorite-slot">{entry.favorite && <span className="favorite" aria-label={t("Favorite")}><Star size={13} fill="currentColor" aria-hidden="true" /></span>}</span></div></button>)}{visible.length === 0 && <div className="empty-list"><Search size={22} aria-hidden="true" /><strong>{t("No matching items")}</strong><span>{t("Try a different search or filter.")}</span></div>}</div>
           </div>
-          <div className="detail-column">{editor ? <InlineEditorPanel key={editor.mode === "edit" ? editor.detail.id : "create"} eyebrow={editor.mode === "edit" ? t("EDIT ITEM") : t("NEW ITEM")} title={editor.mode === "edit" ? editor.detail.title : t("Create an item")} closeLabel={t("Close")} onClose={() => setEditor(null)}><EntryEditor detail={editor.mode === "edit" ? editor.detail : undefined} generator={generator} onGeneratorChoice={(choice) => void changeGenerator(choice)} onCancel={() => setEditor(null)} onSave={saveEntry} onDelete={editor.mode === "edit" ? deleteEntry : undefined} onNotice={setNotice} /></InlineEditorPanel> : active ? <div className="detail-inner">
-            <div className="detail-head">
-              <div className={`detail-logo logo-${active.kind}`} aria-hidden="true">{active.kind === "secure_note" ? <FileText size={21} /> : active.title.slice(0, 1)}</div>
-              <div className="detail-title"><div><h2>{active.title}</h2>{active.url && <span>{active.url}</span>}</div></div>
-              <div className="detail-head-actions">
-                {shown?.hasPassword && <button className="detail-copy-btn" onClick={() => void copySecret("password")}><Copy size={13} aria-hidden="true" /> {t("Copy password")}</button>}
-                <button className="detail-edit-btn" onClick={() => void openEditor()}><Pencil size={13} aria-hidden="true" /> {t("Edit")}</button>
+          <div className="detail-pane">
+            <header className="topbar">
+              <nav className="breadcrumbs" aria-label={t("Breadcrumb")}><span className="breadcrumb-vault">{activeSlot && vaultSlots.length > 1 && <span className={`vault-dot vault-color-${activeSlot.badgeColor}`} aria-hidden="true" />}{activeVaultLabel}</span><ChevronRight size={14} aria-hidden="true" /><strong>{breadcrumbLabel}</strong></nav>
+              <div className="top-actions">
+                <button className={`sync-status ${syncLabel(sync).tone}`} onClick={() => switchView("devices")} disabled={devicesUnavailable} title={sync.message ?? undefined}><span className="status-dot" aria-hidden="true" />{syncLabel(sync).text}</button>
+                <button className="icon-button" title={themeToggleLabel} aria-label={themeToggleLabel} onClick={toggleTheme}>{theme === "dark" ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />}</button>
+                {unlockedSlotCount > 1 && <button className="lock-all-btn" title={t("Lock all vaults")} onClick={() => void lockAll()}>{t("Lock all")}</button>}
+                {!locked && <button className="lock-vault-btn" title={t("Lock vault")} aria-label={t("Lock vault")} onClick={lock}><LockKeyhole size={13} aria-hidden="true" /> {t("Lock")}</button>}
               </div>
-            </div>
-            {active.conflict && <div className="conflict-banner detail-top-banner" role="alert"><CircleAlert size={16} aria-hidden="true" /><div><strong>{t("Needs your decision")}</strong><span>{t("Two signed revisions changed this item concurrently. Autofill is paused.")}</span></div><button className="conflict-action" onClick={() => void openReview()}>{t("Review versions")}</button></div>}
-            {attention.has(active.id) && <div className="conflict-banner attention-note detail-top-banner" role="status"><CircleAlert size={16} aria-hidden="true" /><div><strong>{t("Worth changing this password")}</strong><span>{attention.get(active.id)?.join(" ")}</span></div></div>}
-            <ItemRecord entry={active} detail={shown?.id === active.id ? shown : null} onCopyUsername={() => { void navigator.clipboard?.writeText(active.username ?? ""); setNotice(t("Username copied")); }} onCopyUrl={() => { void navigator.clipboard?.writeText(active.url ?? ""); setNotice(t("Website copied")); }} onCopy={(what, name, label) => void copySecret(what, name, label)} onRemovePasskey={(rpId, credentialId) => void removePasskey(rpId, credentialId)} onSaveAttachment={(attachment) => void saveAttachment(attachment)} onCopyAttachmentText={(attachment) => void copyAttachmentText(attachment)} onRemoveAttachment={(attachmentId) => void removeAttachment(attachmentId)} onCopySshPublicKey={() => void copySshPublicKey()} onRemoveSshKey={() => void removeSshKey()} onSelectTag={(tag) => setSelectedTag((current) => current?.toLowerCase() === tag.toLowerCase() ? null : tag)} />
-            <div className="detail-tools-strip">
-              <div className="detail-tools-left">
-                {shown && !active.conflict && (shown.attachments?.length ?? 0) < 16 && <button className="detail-tool-btn" onClick={() => void attachFile()}><Paperclip size={13} aria-hidden="true" /> {t("Attach file")}</button>}
-                {shown && !active.conflict && !shown.sshKey && (active.kind === "secure_note" || active.kind === "login") && <button className="detail-tool-btn" onClick={() => setSshKeyModalOpen(true)}><Terminal size={13} aria-hidden="true" /> {t("Add SSH key")}</button>}
-                {vaultSlots.length > 1 && shown && !active.conflict && <button className="detail-tool-btn" onClick={() => setTransferOpen(true)}><ArrowRightLeft size={13} aria-hidden="true" /> {t("Move / Copy")}</button>}
+            </header>
+            <div className="detail-column">{editor ? <InlineEditorPanel key={editor.mode === "edit" ? editor.detail.id : "create"} eyebrow={editor.mode === "edit" ? t("EDIT ITEM") : t("NEW ITEM")} title={editor.mode === "edit" ? editor.detail.title : t("Create an item")} closeLabel={t("Close")} onClose={() => setEditor(null)}><EntryEditor detail={editor.mode === "edit" ? editor.detail : undefined} generator={generator} onGeneratorChoice={(choice) => void changeGenerator(choice)} onCancel={() => setEditor(null)} onSave={saveEntry} onDelete={editor.mode === "edit" ? deleteEntry : undefined} onNotice={setNotice} /></InlineEditorPanel> : active ? <div className="detail-inner">
+              <div className="detail-head">
+                <div className={`detail-logo logo-${active.kind} ${avatarTone(active)}`} aria-hidden="true">{active.kind === "secure_note" ? <FileText size={20} /> : active.title.slice(0, 1)}</div>
+                <div className="detail-title"><div><h2>{active.title}</h2>{active.url && <span>{active.url}</span>}</div></div>
+                <div className="detail-head-actions">
+                  {shown?.hasPassword && <button className="detail-copy-btn" onClick={() => void copySecret("password")}><Copy size={13} aria-hidden="true" /> {t("Copy password")}</button>}
+                  <button className="detail-edit-btn" onClick={() => void openEditor()}><Pencil size={13} aria-hidden="true" /> {t("Edit")}</button>
+                </div>
               </div>
-              <button className="detail-tool-btn detail-history-btn" onClick={() => void openHistory()}><Clock3 size={13} aria-hidden="true" /> {t("History")} <ChevronRight size={13} aria-hidden="true" /></button>
-            </div>
-          </div> : <div className="empty-detail"><KeyRound size={24} aria-hidden="true" /><h2>{t("Select an item")}</h2><span>{t("Your encrypted record will appear here after selection.")}</span></div>}</div>
+              {active.conflict && <div className="conflict-banner detail-top-banner" role="alert"><CircleAlert size={16} aria-hidden="true" /><div><strong>{t("Needs your decision")}</strong><span>{t("Two signed revisions changed this item concurrently. Autofill is paused.")}</span></div><button className="conflict-action" onClick={() => void openReview()}>{t("Review versions")}</button></div>}
+              {attention.has(active.id) && <div className="conflict-banner attention-note detail-top-banner" role="status"><CircleAlert size={16} aria-hidden="true" /><div><strong>{t("Worth changing this password")}</strong><span>{attention.get(active.id)?.join(" ")}</span></div></div>}
+              <ItemRecord entry={active} detail={shown?.id === active.id ? shown : null} onCopyUsername={() => { void navigator.clipboard?.writeText(active.username ?? ""); setNotice(t("Username copied")); }} onCopyUrl={() => { void navigator.clipboard?.writeText(active.url ?? ""); setNotice(t("Website copied")); }} onCopy={(what, name, label) => void copySecret(what, name, label)} onRemovePasskey={(rpId, credentialId) => void removePasskey(rpId, credentialId)} onSaveAttachment={(attachment) => void saveAttachment(attachment)} onCopyAttachmentText={(attachment) => void copyAttachmentText(attachment)} onRemoveAttachment={(attachmentId) => void removeAttachment(attachmentId)} onCopySshPublicKey={() => void copySshPublicKey()} onRemoveSshKey={() => void removeSshKey()} onSelectTag={(tag) => setSelectedTag((current) => current?.toLowerCase() === tag.toLowerCase() ? null : tag)} />
+              <div className="detail-tools-strip">
+                <div className="detail-tools-left">
+                  {shown && !active.conflict && (shown.attachments?.length ?? 0) < 16 && <button className="detail-tool-btn" onClick={() => void attachFile()}><Paperclip size={13} aria-hidden="true" /> {t("Attach file")}</button>}
+                  {shown && !active.conflict && !shown.sshKey && (active.kind === "secure_note" || active.kind === "login") && <button className="detail-tool-btn" onClick={() => setSshKeyModalOpen(true)}><Terminal size={13} aria-hidden="true" /> {t("Add SSH key")}</button>}
+                  {vaultSlots.length > 1 && shown && !active.conflict && <button className="detail-tool-btn" onClick={() => setTransferOpen(true)}><ArrowRightLeft size={13} aria-hidden="true" /> {t("Move / Copy")}</button>}
+                </div>
+                <button className="detail-tool-btn detail-history-btn" onClick={() => void openHistory()}><Clock3 size={13} aria-hidden="true" /> {t("History")} <ChevronRight size={13} aria-hidden="true" /></button>
+              </div>
+            </div> : <div className="empty-detail"><KeyRound size={24} aria-hidden="true" /><h2>{t("Select an item")}</h2><span>{t("Your encrypted record will appear here after selection.")}</span></div>}</div>
+          </div>
         </div>
         )}
         {rowsChanged && !locked ? <div className="recovery-overlay" role="alert"><div className="recovery-card rows-changed-card"><strong>{t("Something in this vault's file was taken out, changed, or set back")}</strong><span>{t("Since this computer last wrote to it, something outside Open Secret Manager removed or changed records in the vault's file, or put an earlier copy of the file in its place: an item, an edit, or a device's keys may be missing. Your other devices send back what they have at the next sync. If this is your only device, restore a backup to get it back. If you did not put back an earlier copy yourself, check this computer for software you do not trust.")}</span><button onClick={() => { setRowsChanged(false); void bridge.confirmRowsChanged().catch(() => {}); }}>{t("I understand")}</button></div></div> : rowsUnchecked && !locked ? <div className="recovery-overlay" role="alert"><div className="recovery-card rows-unchecked-card"><strong>{t("The vault's file could not be checked against an earlier copy")}</strong><span>{t("This computer's keystore did not answer, so this unlock could not tell whether an earlier copy of the vault's file was put in its place. Nothing was found changed. Allow Open Secret Manager in the keystore (the Keychain on macOS, the keyring on Linux) to have it checked again at the next unlock.")}</span><button onClick={() => setRowsUnchecked(false)}>{t("I understand")}</button></div></div> : recoveryKey && !locked && <div className="recovery-overlay" role="region" aria-label={t("Recovery key · store this offline")}><div className="recovery-card"><strong>{t("Recovery key · store this offline")}</strong><code>{recoveryKey}</code><span>{t("It is shown after every unlock until you confirm here that you stored it.")}</span><button onClick={() => { setRecoveryKey(null); void bridge.confirmRecoveryKey().catch(() => {}); }}>{t("I stored it")}</button></div></div>}
