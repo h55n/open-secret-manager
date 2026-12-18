@@ -51,6 +51,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -269,6 +270,7 @@ fun VaultScreen(
             if (atItems && !inSettings && !inGenerator && state.busy == null) {
                 ExtendedFloatingActionButton(
                     onClick = session::startNew,
+                    shape = RoundedCornerShape(14.dp),
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier.testTag("new-item"),
@@ -827,7 +829,7 @@ private fun Items(state: UiState, session: VaultSession, place: ListPlace) {
                         null
                     },
                     singleLine = true,
-                    shape = CircleShape,
+                    shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
                         focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
@@ -837,7 +839,7 @@ private fun Items(state: UiState, session: VaultSession, place: ListPlace) {
                 )
                 Surface(
                     onClick = { place.generator = true },
-                    shape = CircleShape,
+                    shape = RoundedCornerShape(12.dp),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier
@@ -846,13 +848,7 @@ private fun Items(state: UiState, session: VaultSession, place: ListPlace) {
                         .testTag("open-generator"),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            "✦",
-                            color = MaterialTheme.colorScheme.primary,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.clearAndSetSemantics { },
-                        )
+                        DiceGlyph(size = 20.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -862,7 +858,7 @@ private fun Items(state: UiState, session: VaultSession, place: ListPlace) {
                         selected = filter == choice,
                         onClick = { place.filter = choice },
                         label = { Text(tr(choice.label)) },
-                        shape = CircleShape,
+                        shape = RoundedCornerShape(8.dp),
                         colors = FilterChipDefaults.filterChipColors(
                             containerColor = MaterialTheme.colorScheme.surfaceContainer,
                             selectedContainerColor = MaterialTheme.colorScheme.primary,
@@ -885,11 +881,11 @@ private fun Items(state: UiState, session: VaultSession, place: ListPlace) {
                             selected = active,
                             onClick = { place.selectedTag = if (active) null else tag },
                             label = { Text("#$tag") },
-                            shape = CircleShape,
+                            shape = RoundedCornerShape(8.dp),
                             colors = FilterChipDefaults.filterChipColors(
                                 containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
                             ),
                             border = FilterChipDefaults.filterChipBorder(
                                 enabled = true,
@@ -1348,7 +1344,7 @@ private fun ThemeChoice() {
         AppThemeMode.LIGHT -> lightLabel
         AppThemeMode.DARK -> darkLabel
     }
-    SettingRow(tr("Theme"), tr("Warm Paper in light mode, Warm Obsidian in dark mode")) {
+    SettingRow(tr("Theme"), tr("Porcelain in light mode, Graphite in dark mode")) {
         Box {
             TextButton(onClick = { choosing = true }, modifier = Modifier.testTag("app-theme")) { Text(describe(current)) }
             DropdownMenu(expanded = choosing, onDismissRequest = { choosing = false }) {
@@ -1578,7 +1574,7 @@ private fun ItemRow(item: ItemSummary, needsAttention: Boolean, onClick: () -> U
             }
         }
         if (needsAttention) AttentionBadge(attentionDesc, "attention:${item.title}")
-        if (item.favorite) Text("★", color = MaterialTheme.colorScheme.primary, modifier = Modifier.semantics { contentDescription = favoriteDesc })
+        if (item.favorite) Text("★", color = MaterialTheme.osm.favorite, modifier = Modifier.semantics { contentDescription = favoriteDesc })
     }
 }
 
@@ -3824,6 +3820,7 @@ private fun VaultSwitcherStrip(
             FilterChip(
                 selected = slot.active,
                 onClick = { if (slot.active) onManage(slot) else onSelect(slot) },
+                shape = RoundedCornerShape(8.dp),
                 leadingIcon = { VaultDot(slot.badgeColor, size = 8.dp) },
                 label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 modifier = Modifier.testTag("vault-chip:${slot.slotId}"),
