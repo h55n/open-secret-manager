@@ -41,7 +41,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.TopAppBarDefaults
@@ -65,7 +64,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -243,9 +241,10 @@ fun VaultScreen(
                     if (fields != null) {
                         // Up here, where no notice covers them.
                         TextButton(onClick = session::closeEditor, modifier = Modifier.testTag("cancel-edit")) { Text(tr("Cancel")) }
-                        Button(
+                        OsmButton(
                             onClick = { session.save(fields.draft(), fields.removedAttachmentIds.toList()) },
                             enabled = fields.title.isNotBlank() && state.busy == null,
+                            shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.testTag("save"),
                         ) { Text(tr("Save")) }
                         Spacer(Modifier.width(8.dp))
@@ -271,8 +270,8 @@ fun VaultScreen(
                 ExtendedFloatingActionButton(
                     onClick = session::startNew,
                     shape = RoundedCornerShape(14.dp),
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    containerColor = MaterialTheme.osm.cta,
+                    contentColor = MaterialTheme.osm.onCta,
                     modifier = Modifier.testTag("new-item"),
                 ) { Text(tr("+  New item"), fontWeight = FontWeight.Bold) }
             }
@@ -451,7 +450,7 @@ private fun WaitingSave() {
             style = MaterialTheme.typography.bodySmall,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(
+            OsmButton(
                 onClick = { context.startActivity(Intent(context, SaveActivity::class.java).putExtra(SaveActivity.SAVE, shown.id)) },
                 modifier = Modifier.testTag("waiting-save-open"),
             ) { Text(tr("Save it")) }
@@ -533,7 +532,7 @@ private fun JoinStart(state: UiState, session: VaultSession) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (hasCamera) {
-            Button(
+            OsmButton(
                 onClick = {
                     val allowed = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
                     if (allowed) scanning = true else askCamera.launch(Manifest.permission.CAMERA)
@@ -551,7 +550,7 @@ private fun JoinStart(state: UiState, session: VaultSession) {
             shape = MaterialTheme.shapes.medium,
             textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = MaterialTheme.osm.mono),
         )
-        Button(
+        OsmButton(
             onClick = { session.joinStart(invitation) },
             enabled = invitation.isNotBlank() && state.busy == null,
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("join-continue"),
@@ -591,12 +590,12 @@ private fun JoinConfirm(state: UiState, session: VaultSession) {
         )
         SecretField(password, { password = it }, tr("New password for this phone"), "new-password")
         SecretField(again, { again = it }, tr("The same again"), "new-password-again")
-        Button(
+        OsmButton(
             onClick = { session.joinFinish(password) },
             enabled = password.length >= 12 && password == again && state.busy == null,
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("join-finish"),
         ) { Text(tr("Codes match · join")) }
-        OutlinedButton(
+        OsmOutlinedButton(
             onClick = session::cancelJoin,
             enabled = state.busy == null,
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
@@ -660,12 +659,12 @@ private fun PasswordChange(state: UiState, session: VaultSession) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Button(
+        OsmButton(
             onClick = { session.changePassword(current, new) },
             enabled = current.isNotEmpty() && long && again == new && state.busy == null,
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("save-password"),
         ) { Text(tr("Change password")) }
-        OutlinedButton(
+        OsmOutlinedButton(
             onClick = session::closePasswordChange,
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("cancel-password"),
         ) { Text(tr("Cancel")) }
@@ -720,7 +719,7 @@ internal fun Unlock(
                         Text(rememberBiometricLabel, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
-                Button(
+                OsmButton(
                     onClick = {
                         val typed = password
                         password = ""
@@ -739,7 +738,7 @@ internal fun Unlock(
                     modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("unlock"),
                 ) { Text(tr("Unlock"), style = MaterialTheme.typography.labelLarge) }
                 if (biometric.available && biometric.enabled) {
-                    OutlinedButton(
+                    OsmOutlinedButton(
                         onClick = onUnlockWithBiometric,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("unlock-biometric"),
                     ) { Text(tr("Use a fingerprint")) }
@@ -861,8 +860,8 @@ private fun Items(state: UiState, session: VaultSession, place: ListPlace) {
                         shape = RoundedCornerShape(8.dp),
                         colors = FilterChipDefaults.filterChipColors(
                             containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                            selectedContainerColor = MaterialTheme.colorScheme.primary,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                            selectedContainerColor = MaterialTheme.osm.cta,
+                            selectedLabelColor = MaterialTheme.osm.onCta,
                         ),
                         border = FilterChipDefaults.filterChipBorder(
                             enabled = true,
@@ -974,14 +973,14 @@ private fun GeneratorScreen(session: VaultSession, place: ListPlace) {
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    Button(
+                    OsmButton(
                         onClick = {
                             SecretClipboard.copy(context, trText("Generated password"), generated, secret = true)
                             session.tell(trText("Generated password copied · cleared in 30 seconds"))
                         },
                         modifier = Modifier.weight(1f).height(48.dp).testTag("standalone-copy-password"),
                     ) { Text(tr("Copy")) }
-                    OutlinedButton(
+                    OsmOutlinedButton(
                         onClick = { generated = session.generatePassword() },
                         modifier = Modifier.weight(1f).height(48.dp).testTag("standalone-generate"),
                     ) { Text(tr("Generate")) }
@@ -1228,7 +1227,7 @@ private fun UpdatesSection() {
                         style = MaterialTheme.typography.titleSmall,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(
+                        OsmOutlinedButton(
                             enabled = !checking,
                             onClick = {
                                 checking = true
@@ -1292,13 +1291,13 @@ private fun UpdatesSection() {
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                Button(onClick = { UpdateChecker.openExternalUrl(context, found.releaseUrl) }) {
+                                OsmButton(onClick = { UpdateChecker.openExternalUrl(context, found.releaseUrl) }) {
                                     Text(tr("Open GitHub release"))
                                 }
-                                OutlinedButton(onClick = { UpdateChecker.openExternalUrl(context, UpdateChecker.FDROID_URL) }) {
+                                OsmOutlinedButton(onClick = { UpdateChecker.openExternalUrl(context, UpdateChecker.FDROID_URL) }) {
                                     Text(tr("Open in F-Droid"))
                                 }
-                                OutlinedButton(
+                                OsmOutlinedButton(
                                     onClick = {
                                         UpdateChecker.openExternalUrl(
                                             context,
@@ -1696,11 +1695,11 @@ private fun Detail(
         }
         if (editable) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(onClick = { session.startEdit(detail) }, modifier = Modifier.weight(1f).height(48.dp).testTag("edit")) { Text(tr("Edit")) }
-                OutlinedButton(onClick = { confirmingDelete = true }, modifier = Modifier.weight(1f).height(48.dp).testTag("delete")) { Text(tr("Delete…")) }
+                OsmButton(onClick = { session.startEdit(detail) }, modifier = Modifier.weight(1f).height(48.dp).testTag("edit")) { Text(tr("Edit")) }
+                OsmOutlinedButton(onClick = { confirmingDelete = true }, modifier = Modifier.weight(1f).height(48.dp).testTag("delete")) { Text(tr("Delete…")) }
             }
             if (slots.size > 1) {
-                OutlinedButton(
+                OsmOutlinedButton(
                     onClick = { transferOpen = true },
                     modifier = Modifier.fillMaxWidth().height(44.dp).testTag("transfer-item"),
                 ) { Text(tr("Move / Copy to another vault")) }
@@ -2076,7 +2075,7 @@ private fun HistoryList(history: History, session: VaultSession) {
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                                 modifier = Modifier
-                                    .background(MaterialTheme.colorScheme.primaryContainer, CircleShape)
+                                    .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(6.dp))
                                     .padding(horizontal = 8.dp, vertical = 2.dp),
                             )
                         }
@@ -2100,7 +2099,7 @@ private fun HistoryList(history: History, session: VaultSession) {
                         )
                     }
                     if (restorable && !version.current && !version.deleted) {
-                        OutlinedButton(
+                        OsmOutlinedButton(
                             onClick = { confirming = version },
                             modifier = Modifier.padding(top = 8.dp).testTag("restore-$index"),
                         ) { Text(tr("Restore this version…")) }
@@ -2154,7 +2153,7 @@ private fun DeletedList(deleted: List<DeletedEntry>, session: VaultSession) {
                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp).testTag("deleted-hint"),
             )
             if (deleted.isNotEmpty()) {
-                OutlinedButton(
+                OsmOutlinedButton(
                     onClick = { confirmingEmpty = true },
                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp).testTag("empty-trash"),
                 ) { Text(tr("Empty trash…")) }
@@ -2183,7 +2182,7 @@ private fun DeletedList(deleted: List<DeletedEntry>, session: VaultSession) {
                             modifier = Modifier.padding(top = 8.dp),
                         ) {
                             if (restoresHere(entry.kind)) {
-                                OutlinedButton(
+                                OsmOutlinedButton(
                                     onClick = { session.restoreDeleted(entry) },
                                     modifier = Modifier.testTag("restore:${entry.title}"),
                                 ) { Text(tr("Restore")) }
@@ -2277,7 +2276,7 @@ private fun CxfImportScreen(state: UiState, session: VaultSession) {
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Button(
+            OsmButton(
                 onClick = {
                     session.beginFilePicker()
                     picker.launch(arrayOf("application/json", "text/plain", "application/octet-stream", "*/*"))
@@ -2344,12 +2343,12 @@ private fun CxfImportScreen(state: UiState, session: VaultSession) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Button(
+            OsmButton(
                 onClick = session::confirmCxfImport,
                 enabled = state.busy == null,
                 modifier = Modifier.fillMaxWidth().testTag("confirm-cxf-import"),
             ) { Text(tr("Add {items}", "items" to itemsLabel)) }
-            OutlinedButton(
+            OsmOutlinedButton(
                 onClick = session::cancelCxfImportPreview,
                 enabled = state.busy == null,
                 modifier = Modifier.fillMaxWidth().testTag("cancel-cxf-import"),
@@ -2437,7 +2436,7 @@ private fun CxfExportScreen(state: UiState, session: VaultSession) {
                 }
             }
         }
-        Button(
+        OsmButton(
             onClick = {
                 val entered = password
                 session.prepareCxfExport(entered, includePasskeys) { suggestedName ->
@@ -2499,7 +2498,7 @@ private fun BackupScreen(state: UiState, session: VaultSession) {
                         enabled = state.busy == null,
                         modifier = Modifier.fillMaxWidth().testTag("backup-enable-recovery-key"),
                     )
-                    Button(
+                    OsmButton(
                         onClick = {
                             val entered = enableKey
                             session.enableBackupRecovery(entered) { enableKey = "" }
@@ -2534,7 +2533,7 @@ private fun BackupScreen(state: UiState, session: VaultSession) {
                     }
                 }
             }
-            Button(
+            OsmButton(
                 onClick = {
                     session.prepareBackupExport { suggestedName ->
                         backupSaver.launch(suggestedName)
@@ -2597,7 +2596,7 @@ private fun BackupScreen(state: UiState, session: VaultSession) {
                 }
             }
         }
-        OutlinedButton(
+        OsmOutlinedButton(
             onClick = {
                 session.beginFilePicker()
                 backupVerifier.launch(arrayOf("*/*"))
@@ -3468,12 +3467,12 @@ private fun RemoteBrowsersScreen(state: UiState, session: VaultSession) {
                         color = MaterialTheme.colorScheme.onTertiaryContainer,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Button(
+                        OsmButton(
                             onClick = { session.confirmBrowserPairing(true) },
                             enabled = state.busy == null,
                             modifier = Modifier.weight(1f).testTag("browser-pair-approve"),
                         ) { Text(tr("Approve")) }
-                        OutlinedButton(
+                        OsmOutlinedButton(
                             onClick = { session.confirmBrowserPairing(false) },
                             enabled = state.busy == null,
                             modifier = Modifier.weight(1f).testTag("browser-pair-decline"),
@@ -3497,11 +3496,11 @@ private fun RemoteBrowsersScreen(state: UiState, session: VaultSession) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Button(
+                        OsmButton(
                             onClick = { session.copyBrowserPairCode(start.linkCode) },
                             modifier = Modifier.weight(1f).testTag("browser-pair-copy"),
                         ) { Text(tr("Copy code")) }
-                        OutlinedButton(
+                        OsmOutlinedButton(
                             onClick = session::cancelBrowserPairing,
                             modifier = Modifier.weight(1f).testTag("browser-pair-cancel"),
                         ) { Text(tr("Cancel")) }
@@ -3526,7 +3525,7 @@ private fun RemoteBrowsersScreen(state: UiState, session: VaultSession) {
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth().testTag("remote-device-label"),
                     )
-                    Button(
+                    OsmButton(
                         onClick = { session.startBrowserPairing(wsUrl, deviceLabel) },
                         enabled = wsUrl.isNotBlank() && state.busy == null,
                         modifier = Modifier.fillMaxWidth().testTag("browser-pair-start"),
@@ -3639,7 +3638,7 @@ private fun RemoteBrowserRequestDialog(
                             Text(tr("No matching login saved for this exact site."), style = MaterialTheme.typography.bodyMedium)
                         } else {
                             request.logins.forEach { item ->
-                                OutlinedButton(
+                                OsmOutlinedButton(
                                     onClick = { session.approveRemoteLogin(request.requestId, item.id) },
                                     modifier = Modifier.fillMaxWidth().testTag("remote-approve:${item.id}"),
                                 ) {
@@ -3658,11 +3657,11 @@ private fun RemoteBrowserRequestDialog(
                             Text(tr("Fill existing login or update its password:"), style = MaterialTheme.typography.labelMedium)
                             request.logins.forEach { item ->
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    OutlinedButton(
+                                    OsmOutlinedButton(
                                         onClick = { session.approveRemoteLogin(request.requestId, item.id) },
                                         modifier = Modifier.weight(1f),
                                     ) { Text(item.title, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                                    Button(
+                                    OsmButton(
                                         onClick = {
                                             val pw = generatedPassword.ifEmpty { session.generatePassword() }
                                             session.approveRemoteUpdatePassword(request.requestId, item.id, pw)
@@ -3686,7 +3685,7 @@ private fun RemoteBrowserRequestDialog(
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
                         )
-                        Button(
+                        OsmButton(
                             onClick = {
                                 val pw = generatedPassword.ifEmpty { session.generatePassword() }
                                 session.approveRemoteNewLogin(request.requestId, signupTitle.trim().ifEmpty { request.origin }, signupUsername.trim(), pw)
@@ -3699,7 +3698,7 @@ private fun RemoteBrowserRequestDialog(
                             Text(tr("No cards saved in your vault."), style = MaterialTheme.typography.bodyMedium)
                         } else {
                             request.cards.forEach { card ->
-                                OutlinedButton(
+                                OsmOutlinedButton(
                                     onClick = { session.approveRemoteCard(request.requestId, card.id) },
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
@@ -3713,7 +3712,7 @@ private fun RemoteBrowserRequestDialog(
                             Text(tr("No identities saved in your vault."), style = MaterialTheme.typography.bodyMedium)
                         } else {
                             request.identities.forEach { identity ->
-                                OutlinedButton(
+                                OsmOutlinedButton(
                                     onClick = { session.approveRemoteIdentity(request.requestId, identity.id) },
                                     modifier = Modifier.fillMaxWidth(),
                                 ) { Text(identity.title) }
@@ -3737,7 +3736,7 @@ private fun RemoteBrowserRequestDialog(
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
                             )
-                            Button(
+                            OsmButton(
                                 onClick = {
                                     val candidate = verifyPassword
                                     verifyPassword = ""
@@ -3747,12 +3746,12 @@ private fun RemoteBrowserRequestDialog(
                                 modifier = Modifier.fillMaxWidth(),
                             ) { Text(tr("Verify")) }
                         } else if (request.kind == RemoteBrowserKind.PASSKEY_CREATE) {
-                            Button(
+                            OsmButton(
                                 onClick = { session.approveRemotePasskeyCreate(request.requestId, null, request.userVerificationRequired) },
                                 modifier = Modifier.fillMaxWidth(),
                             ) { Text(tr("Save new passkey")) }
                             request.logins.forEach { item ->
-                                OutlinedButton(
+                                OsmOutlinedButton(
                                     onClick = { session.approveRemotePasskeyCreate(request.requestId, item.id, request.userVerificationRequired) },
                                     modifier = Modifier.fillMaxWidth(),
                                 ) { Text(tr("Add to {title}", "title" to item.title)) }
@@ -3762,7 +3761,7 @@ private fun RemoteBrowserRequestDialog(
                                 Text(tr("No matching passkey for this site."), style = MaterialTheme.typography.bodyMedium)
                             } else {
                                 request.passkeys.forEach { pk ->
-                                    OutlinedButton(
+                                    OsmOutlinedButton(
                                         onClick = { session.approveRemotePasskeyGet(request.requestId, pk.itemId, pk.credentialId, request.userVerificationRequired) },
                                         modifier = Modifier.fillMaxWidth(),
                                     ) {
@@ -3827,7 +3826,7 @@ private fun VaultSwitcherStrip(
             )
         }
         if (slots.size < 8) {
-            OutlinedButton(
+            OsmOutlinedButton(
                 onClick = onAdd,
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                 modifier = Modifier.testTag("add-vault-chip"),
@@ -3896,7 +3895,7 @@ private fun AddVaultDialog(
             }
         },
         confirmButton = {
-            Button(
+            OsmButton(
                 onClick = { onCreate(trimmed, color) },
                 enabled = trimmed.isNotEmpty(),
                 modifier = Modifier.testTag("confirm-add-vault"),
@@ -3936,7 +3935,7 @@ private fun ManageVaultDialog(
                 Text(tr("Badge color"), style = MaterialTheme.typography.labelMedium)
                 ColorPaletteRow(selected = color, onSelect = { color = it })
                 if (slot.screen == Screen.UNLOCKED) {
-                    OutlinedButton(
+                    OsmOutlinedButton(
                         onClick = onLock,
                         modifier = Modifier.fillMaxWidth().testTag("lock-this-vault"),
                     ) { Text(tr("Lock this vault")) }
@@ -3949,7 +3948,7 @@ private fun ManageVaultDialog(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 } else if (!confirmingRemove) {
-                    OutlinedButton(
+                    OsmOutlinedButton(
                         onClick = { confirmingRemove = true },
                         modifier = Modifier.fillMaxWidth().testTag("remove-vault"),
                     ) { Text(tr("Remove vault"), color = MaterialTheme.colorScheme.error) }
@@ -3960,8 +3959,8 @@ private fun ManageVaultDialog(
                         color = MaterialTheme.colorScheme.error,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { confirmingRemove = false }, modifier = Modifier.weight(1f)) { Text(tr("Cancel")) }
-                        Button(
+                        OsmOutlinedButton(onClick = { confirmingRemove = false }, modifier = Modifier.weight(1f)) { Text(tr("Cancel")) }
+                        OsmButton(
                             onClick = onRemove,
                             modifier = Modifier.weight(1f).testTag("confirm-remove-vault"),
                         ) { Text(tr("Remove")) }
@@ -3970,7 +3969,7 @@ private fun ManageVaultDialog(
             }
         },
         confirmButton = {
-            Button(
+            OsmButton(
                 onClick = { onSave(trimmed, color) },
                 enabled = trimmed.isNotEmpty(),
                 modifier = Modifier.testTag("save-vault-changes"),
@@ -4046,7 +4045,7 @@ private fun TransferItemDialog(
             }
         },
         confirmButton = {
-            Button(
+            OsmButton(
                 onClick = { onConfirm(destSlotId, moveItem) },
                 enabled = destSlotId.isNotEmpty(),
                 modifier = Modifier.testTag("confirm-transfer-item"),

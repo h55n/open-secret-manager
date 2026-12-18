@@ -179,6 +179,8 @@ private val Round = Shapes(
 @Immutable
 class OsmExtras(
     val dark: Boolean,
+    val cta: Color,
+    val onCta: Color,
     val login: Color,
     val loginTint: Color,
     val note: Color,
@@ -217,6 +219,7 @@ private val LightMineralPigments = listOf(
 
 private val DarkExtras = OsmExtras(
     dark = true,
+    cta = Color(0xFFB44B2C), onCta = Color(0xFFFFFFFF), // fired terracotta CTA (>= 5.2:1 with white)
     login = Color(0xFFF0A486), loginTint = Color(0xFF33221C),
     note = Color(0xFF96D4B3), noteTint = Color(0xFF1C2C24),
     card = Color(0xFF9EC5EF), cardTint = Color(0xFF1D293B),
@@ -232,6 +235,7 @@ private val DarkExtras = OsmExtras(
 
 private val LightExtras = OsmExtras(
     dark = false,
+    cta = Color(0xFFA84426), onCta = Color(0xFFFFFFFF), // deep terracotta CTA (>= 5.9:1 with white)
     login = Color(0xFF94391C), loginTint = Color(0xFFF7EAE4),
     note = Color(0xFF1B5C3B), noteTint = Color(0xFFE6F2EB),
     card = Color(0xFF1D4D82), cardTint = Color(0xFFE7EFF9),
